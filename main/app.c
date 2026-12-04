@@ -11,6 +11,7 @@
 #include "storage.h"
 #include "tuning.h"
 #include "launcher.h"
+#include "feed.h"
 #if CONFIG_BOARD_CARDPUTER_ADV
 #include "keyboard.h"
 #endif
@@ -206,6 +207,8 @@ static void decode_task(void *unused) {
 
 static const char *menu_message;
 static bool save_pending, mounted, have_trace, launcher;
+static bool feed_serial;
+static unsigned feed_frames;
 static unsigned test_count;
 static int64_t cleared_through_ms=-1;
 
@@ -306,6 +309,14 @@ static void console(bool screen_ok) {
         if (!overlong && used) {
             if (!strcmp(line,"dump") && mounted) storage_dump();
             else if (!strcmp(line,"screen")) display_dump();
+            else if (!strcmp(line,"feed avr")) {
+                feed_serial=true;
+                puts("SXFEED SERIAL");
+            }
+            else if (!strcmp(line,"feed off")) {
+                feed_serial=false;
+                puts("SXFEED OFF");
+            }
             else if (!strncmp(line,"key ",4)) {
                 const char *key=line+4;
                 if (!strcmp(key,"tap")) handle_key(KEY_TAP);
@@ -314,13 +325,13 @@ static void console(bool screen_ok) {
             }
             else if (!strcmp(line,"status"))
                 printf("SXSTATUS %08"PRIx32" ready=%u bursts=%u polls=%u queue_peak=%u queue_full=%u filtered=%u idle_polls=%u "
-                       "rearm_max_us=%u retries=%u deferred_drops=%u log=%u oled=%u dial=%u saved=%u menu=%u scope_cols=%u scope_samples=%u rssi_code=%d peak_code=%d scope_hits=%u wave_block=%u zoom=%u decoder_ram=%s\n",boot_id,atomic_load(&ready),
+                       "rearm_max_us=%u retries=%u deferred_drops=%u log=%u oled=%u dial=%u saved=%u menu=%u scope_cols=%u scope_samples=%u rssi_code=%d peak_code=%d scope_hits=%u wave_block=%u zoom=%u decoder_ram=%s feed=%s feed_frames=%u\n",boot_id,atomic_load(&ready),
                        atomic_load(&bursts),atomic_load(&polls),atomic_load(&high_water),atomic_load(&full_queue),atomic_load(&filtered),atomic_load(&idle_polls),
                        atomic_load(&max_rearm_us),atomic_load(&restarts),atomic_load(&deferred),mounted,screen_ok,atomic_load(&applied_hz),
                        (unsigned)saved_hz,menu.open,menu.open?view.columns:0,menu.open?view.samples:0,
                        menu.open?view.level:-1,menu.open?view.strongest:-1,menu.open?view.triggers:0,
                        menu.open?(unsigned)view.block:0,menu.open && view.zoom,
-                       decoder_workspace_internal()?"internal":"psram");
+                       decoder_workspace_internal()?"internal":"psram",feed_serial?"serial":"off",feed_frames);
             else if (!strncmp(line,"import ",7) && mounted) {
                 bool ok=storage_import(line+7);
                 puts(ok?"SXIMPORT OK":"SXIMPORT ERROR");
@@ -360,11 +371,19 @@ static void field_task(void *unused) {
             }
             char line[1280];
             observation(line,sizeof(line),&r,boot_id,now,test_count,atomic_load(&deferred));
-            printf("%s %"PRId64" %s\n",r.evidence_index?"SXSUPPORT":"SXOBS",now,line);
-            if (r.length==7 && !r.evidence_index) {
-                printf("SXDF11 %08"PRIx32" %"PRId64" ",boot_id,r.capture.last_ms);
-                for (int i=0; i<7; i++) printf("%02x",r.word[i]);
-                printf(" %u\n",r.evidence_count);
+            if (feed_serial) {
+                char avr[40];
+                if (feed_format_avr(&r,avr,sizeof(avr))) {
+                    fputs(avr,stdout);
+                    feed_frames++;
+                }
+            } else {
+                printf("%s %"PRId64" %s\n",r.evidence_index?"SXSUPPORT":"SXOBS",now,line);
+                if (r.length==7 && !r.evidence_index) {
+                    printf("SXDF11 %08"PRIx32" %"PRId64" ",boot_id,r.capture.last_ms);
+                    for (int i=0; i<7; i++) printf("%02x",r.word[i]);
+                    printf(" %u\n",r.evidence_count);
+                }
             }
             if (r.length || now-last_save>=30000) {
                 log_ok=mounted && storage_save(line,r.length!=0);

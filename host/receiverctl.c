@@ -1,13 +1,12 @@
 /* Read the field receiver without resetting it. On the S3 the USB line
  * controls double as boot and reset pins. Leave DTR and RTS alone. */
 #define _DEFAULT_SOURCE
+#include "serial.h"
 #include <errno.h>
-#include <fcntl.h>
 #include <poll.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
-#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -15,23 +14,6 @@ static long long milliseconds(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC,&t);
     return (long long)t.tv_sec*1000+t.tv_nsec/1000000;
-}
-
-static int open_receiver(const char *port) {
-    int fd=open(port,O_RDWR|O_NOCTTY|O_NONBLOCK);
-    if (fd<0) return -1;
-    struct termios t;
-    if (tcgetattr(fd,&t)<0) goto fail;
-    cfmakeraw(&t);
-    cfsetispeed(&t,B115200);
-    cfsetospeed(&t,B115200);
-    t.c_cflag|=CLOCAL|CREAD;
-    t.c_cflag&=~HUPCL;
-    if (tcsetattr(fd,TCSANOW,&t)<0) goto fail;
-    return fd;
-fail:
-    close(fd);
-    return -1;
 }
 
 /* Live observations may appear during a dump. Only SXLOG lines belong to
@@ -86,7 +68,7 @@ int main(int argc, char **argv) {
         fputs("usage: receiverctl PORT status|dump\n",stderr);
         return 2;
     }
-    int fd=open_receiver(argv[1]);
+    int fd=serial_open(argv[1]);
     if (fd<0) { perror(argv[1]); return 1; }
     bool dump=!strcmp(argv[2],"dump");
     bool ok=command(fd,false,dump);
