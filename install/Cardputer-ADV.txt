@@ -1,0 +1,25 @@
+M5Stack Cardputer ADV + Cap LoRa-1262/868, 8 MB flash, USB-C and 240 x 135 LCD
+
+1. Extract this entire ZIP into a writable folder.
+2. Install Python 3. Open a terminal in the extracted folder and run
+       python -m pip install "esptool>=4.7,<6"
+   Use python3 on macOS/Linux or py on Windows if that is your Python command.
+   If your Python requests a virtual environment, run python3 -m venv .venv
+   and use .venv/bin/python for both commands on macOS/Linux.
+3. Set the Cardputer ADV power switch to OFF. Hold G0, connect the USB data
+   cable, then release G0 after the board powers on. Close any serial monitor.
+4. Run
+       python install.py
+   To select one of several boards, use python install.py --port COM5
+   or python3 install.py /dev/ttyACM0 with your actual port.
+5. After verification, tap RESET once if the LCD still shows the old image.
+
+On first install, the script saves and verifies a full 8 MB backup in the
+current folder before it writes firmware or clears the packet journal region.
+Keep that file to restore the old firmware. Updates of this receiver preserve
+the journal and frequency setting.
+
+Pirata Launcher:
+   The app-only file is cardputer-adv-adsb.bin. Install it from Launcher's SD,
+   OTA or WebUI menu. In the receiver settings, select Exit launcher and hold
+   the button to return to Launcher.

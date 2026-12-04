@@ -1,6 +1,6 @@
-# ADS-B on the LilyGO T3-S3 and T-Echo
+# ADS-B on the LilyGO T3-S3, T-Echo and M5 Cardputer ADV
 
-Tired of waiting for LoRa messages? You are in the right place: this firmware turns the **LilyGO T3-S3** with an OLED and the **original LilyGO T-Echo** with an e-paper display into pocket aircraft receivers. Both use an unmodified SX1262 radio (no hardware modifications needed). Connect an antenna to the LoRa antenna connector (even the stock antenna works) and power the board by USB or battery. It listens on 1090 MHz for the ADS-B messages in which aircraft broadcast their identity, position and movement. The display shows the flight's callsign or the aircraft's six-character address in large type. As reports arrive, the board fills in altitude, speed, direction and coordinates. The sampler, decoder and flight display logic are written in C. You can retrieve the recordings over USB after an outing. Note: **the technical details used in order to turn the SX1262 into an ADSB receiver are quite interesting, check them later**.
+Tired of waiting for LoRa messages? You are in the right place: this firmware turns the **LilyGO T3-S3** with an OLED, the **original LilyGO T-Echo** with an e-paper display, and the **M5Stack Cardputer ADV** with a Cap LoRa into pocket aircraft receivers. All three use an unmodified SX1262 radio (no hardware modifications needed). Connect an antenna to the LoRa antenna connector (even the stock antenna works) and power the board by USB or battery. It listens on 1090 MHz for the ADS-B messages in which aircraft broadcast their identity, position and movement. The display shows the flight's callsign or the aircraft's six-character address in large type. As reports arrive, the board fills in altitude, speed, direction and coordinates. The sampler, decoder and flight display logic are written in C. You can retrieve the recordings over USB after an outing. Note: **the technical details used in order to turn the SX1262 into an ADSB receiver are quite interesting, check them later**.
 
 <img src="docs/receivers-outdoors.jpg" width="560" alt="Two handheld receivers outdoors. The T-Echo's e-paper screen shows flight RYR9JW and the T3-S3's OLED shows aircraft 4BAA79.">
 
@@ -20,6 +20,8 @@ These are screenshots from the board. The upper pair shows the same packet three
 | --- | --- | --- |
 | Original T-Echo, nRF52840, SX1262, 1.54-inch monochrome e-paper | [T-Echo firmware (.uf2)](firmware/techo-adsb.uf2) | USB data cable and the board's UF2 drive |
 | T3-S3, ESP32-S3, SX1262, monochrome OLED, 4 MB flash | [T3-S3 firmware and installer (.zip)](firmware/t3s3-adsb.zip) | USB data cable, Python 3 and esptool |
+
+The Cardputer ADV port is built from source for now. `cardputer/build.sh` builds it and `install/package_cardputer.py` creates the standalone ZIP and the app-only binary for Pirata Launcher. [Cardputer install notes](install/Cardputer-ADV.txt)
 
 On GitHub, use **Download raw file** to save a firmware download. [SHA-256 checksums](firmware/SHA256SUMS) · [Third-party notices](firmware/NOTICES.txt)
 
@@ -42,6 +44,8 @@ When replacing other firmware, the installer first reads all 4 MB of flash into 
 ## Supported hardware
 
 **T3-S3 SX1262.** LilyGO fits this board with an ESP32-S3FH4R2, 4 MB flash, 2 MB quad PSRAM and a 128 × 64 SSD1306 OLED. We used the high-band board. Reception on LilyGO's 400–520 MHz version is unverified. V1.2 and V1.3 share the documented pinout. The exact PCB revision of the tested unit was not recorded. **Check the radio variant on the board or its product listing before flashing.** LilyGO sells several radios under the T3-S3 name. [LilyGO's T3-S3 SX1262 hardware guide and board photos](https://github.com/Xinyuan-LilyGO/LilyGo-LoRa-Series/blob/master/docs/en/t3_s3_sx1262/t3_s3_sx1262_hw.md)
+
+**M5Stack Cardputer ADV + Cap LoRa-1262/868.** This port uses the ESP32-S3FN8 (8 MB flash, no PSRAM), the 240 × 135 ST7789 LCD, the TCA8418 keyboard and the SX1262 inside the Cap. The Cap's SPI bus is shared with the microSD slot. Cap LoRa-1262 has its antenna switch behind a PI4IOE5V6408 expander at I2C `0x43`; the firmware probes it and drives P0 HIGH. Cap LoRa868 has no switch and needs no special handling. The Cap covers 868–923 MHz, so 1090 MHz is outside its specified band; it uses the same SX1262 sampling trick as the T3-S3, but reception strength is unverified. The vendor example uses a 3.0 V TCXO setting; Meshtastic uses 1.8 V. `CONFIG_RADIO_TCXO_CODE` selects the value. [Cap LoRa868 pin map](https://docs.m5stack.com/en/cap/Cap_LoRa868) · [Cardputer ADV pin map](https://docs.m5stack.com/en/core/Cardputer-Adv) · [M5Stack Cap LoRa driver](https://github.com/jgromes/RadioLib) · [Cardputer port notes](docs/cardputer-adv.md)
 
 **Original T-Echo SX1262.** This port uses the nRF52840, the high-band SX1262 and the 200 × 200 DEPG0150BN e-paper panel. The pinout, panel orientation and two SPI buses follow the original FreakWAN T-Echo port. T-Echo Lite, Plus, color panels and other bootloader layouts are untested. [LilyGO T-Echo board and pinout](https://github.com/Xinyuan-LilyGO/T-Echo) · [FreakWAN T-Echo port](https://github.com/antirez/freakwan/tree/main/techo-port)
 
@@ -74,6 +78,20 @@ Between 40 and 48 µs the aircraft sent `01011000`. Its first five bits, `01011`
 The aircraft sent an odd and an even Compact Position Reporting (CPR) message 1.120 seconds apart. Either report gives the altitude, **1,675 ft**. The ESP32 combined the pair and displayed **37.47551° N, 15.17177° E** at the time of the even report. The same pair gave the same position in dump1090. After building the host tools, run `host/build/replay < docs/4baa79-position.tsv` to recover the two frames from the samples. [Raw captures in time order](docs/4baa79-position.tsv) · [Onboard position decoder](main/cpr.c)
 
 ## Build from source
+
+### M5Stack Cardputer ADV
+
+Use **ESP-IDF v5.1.1** with the ESP32-S3 toolchain, the same setup as the T3-S3. Source `export.sh`, then run the Cardputer build script from the root of this repository:
+
+```sh
+./cardputer/build.sh
+```
+
+The script keeps its `sdkconfig` and output in `build-cardputer/`. It selects the Cardputer board, the 8 MB no-PSRAM configuration and `partitions-cardputer.csv`. The app-only binary for Pirata Launcher is `build-cardputer/lilygo_adsb.bin`. `python install/package_cardputer.py` creates the standalone ZIP, the app-only `firmware/cardputer-adv-adsb.bin` and refreshed checksums.
+
+The board pins live in `main/board.h`. The ST7789 backend is `main/display_st7789.c`, the TCA8418 keyboard is `main/keyboard.c`, and the Cap LoRa antenna switch and TCXO setting are in `main/radio_esp.c` and `main/Kconfig.projbuild`. Confirm the LCD orientation, offsets and colors on the first boot. If the radio does not lock, try `CONFIG_RADIO_TCXO_CODE=2` (1.8 V) in `sdkconfig.cardputer-adv.defaults`.
+
+For a standalone install, extract `firmware/cardputer-adv-adsb.zip` and run `python install.py`. The installer backs up the whole 8 MB flash on first use, clears the journal region, and flashes the bootloader, partition table and application.
 
 ### T-Echo
 
@@ -127,13 +145,27 @@ For **later updates** to this receiver, run the build and flash commands only. T
 
 ## Use the receiver
 
-| On the aircraft display | T3-S3 BOOT or T-Echo user button |
+| On the aircraft display | T3-S3 BOOT, T-Echo user button or Cardputer G0 |
 | --- | --- |
 | Browse the last 64 packet cards | Tap once per older packet |
 | Return to live reception | Hold for 0.8 seconds |
 | Open frequency settings | Double-click |
 
 The **T3-S3** keeps listening while it has power. Use the board’s on/off switch when running on battery. BOOT operates the aircraft display and settings.
+
+On the **Cardputer ADV**, the side **G0** button has the same tap, hold and double-click behavior as BOOT on the T3-S3. The keyboard also navigates:
+
+| Key | Action |
+| --- | --- |
+| `,` / `;` | Newer packet or previous settings item |
+| `.` / `/` | Older packet or next settings item |
+| Enter | Tap for an older packet; hold to return live or apply |
+| `` ` `` / Backspace | Open settings; in settings, close and save |
+| `s` | Settings |
+| `l` | Return live |
+| `n` | Older packet |
+
+When the receiver was installed by Pirata Launcher, the settings menu adds **Exit launcher**. Hold the button on it to clear the OTA boot selection and restart into Launcher. If Launcher still auto-starts the receiver, press G0 during its boot screen or turn off `Boot to Launcher` in Launcher's CFG menu.
 
 ### T-Echo sleep and wake
 
@@ -208,6 +240,8 @@ The display looks for a 36 µs interval at least 6 dB above the measured floor a
 On the T3-S3, the USB `status` command reports where the decoder keeps its 46,500-byte trellis workspace. `decoder_ram=internal` means it obtained fast on-chip RAM. If that allocation fails, it can use external RAM and report `decoder_ram=psram`.
 
 The firmware keeps accepted packets and periodic background recordings in separate rotating logs. The T-Echo reserves 28 KiB of internal flash for its filesystem. It keeps up to 36 accepted or supporting traces and eight background captures across two generations of each log. It can show up to 64 packet cards during a session. After a restart it rebuilds the cards from the traces still in flash. The host build produces the replay decoder and, on macOS and Linux, `receiverctl` for reading the board over USB. Close any serial monitor using the port first.
+
+The standalone Cardputer ADV build has a `captures` SPIFFS partition, so its journal and frequency survive a restart. A Launcher install has no such partition: live decoding and the 64-card session history still work, but the packet journal is RAM-only until the app is removed and reinstalled with a data partition. The frequency setting and Launcher state use NVS, which both layouts provide.
 
 ```sh
 cmake -S host -B host/build -DCMAKE_BUILD_TYPE=Release
