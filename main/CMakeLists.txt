@@ -6,6 +6,6 @@ if(CONFIG_BOARD_CARDPUTER_ADV)
 else()
     set(board_srcs display_ssd1306.c)
 endif()
-idf_component_register(SRCS app.c radio.c radio_esp.c sampler.c decoder.c display.c ${board_srcs} history.c cpr.c storage.c observation.c tuning.c launcher.c "${assets}"
+idf_component_register(SRCS app.c radio.c radio_esp.c sampler.c decoder.c display.c ${board_srcs} history.c cpr.c storage.c observation.c tuning.c launcher.c feed.c "${assets}"
     INCLUDE_DIRS "."
     PRIV_REQUIRES driver esp_timer esp_psram spiffs json nvs_flash esp_lcd app_update)
