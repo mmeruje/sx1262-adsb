@@ -1,4 +1,4 @@
-/* LilyGO T3-S3 / SX1262 passive Mode S receiver.
+/* LilyGO T3-S3 / M5 Cardputer ADV SX1262 passive Mode S receiver.
  *
  * Core 0 owns the radio. It polls for a finished capture, copies it, and
  * rearms. Core 1 runs the decoder. Neither side shares a mutable waveform:
@@ -6,9 +6,13 @@
  * owns the screen, button, flash and USB. It can sleep through every bit. */
 #include "receiver.h"
 #include "radio.h"
+#include "board.h"
 #include "display.h"
 #include "storage.h"
 #include "tuning.h"
+#if CONFIG_BOARD_CARDPUTER_ADV
+#include "keyboard.h"
+#endif
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "driver/gpio.h"
@@ -24,7 +28,7 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { QUEUE_DEPTH=96, UNCHECKED=8, BOOT_BUTTON=0 };
+enum { QUEUE_DEPTH=96, UNCHECKED=8 };
 /* Advances only when both the fresh queue and the deferred passes are idle. */
 static atomic_uint idle_polls;
 static QueueHandle_t captures, results;
@@ -221,6 +225,7 @@ static void handle_key(Key key) {
     if (key==KEY_NONE) return;
     if (!menu.open) {
         if (key==KEY_TAP) history_older();
+        if (key==KEY_PREV) history_newer();
         if (key==KEY_HOLD) history_live();
         if (key==KEY_DOUBLE) {
             menu_open(&menu,atomic_load(&requested_hz),TUNE_UP);
@@ -239,6 +244,7 @@ static void handle_key(Key key) {
         save_pending=true;
         finish_save();
     } else if (key==KEY_TAP) menu_next(&menu);
+    else if (key==KEY_PREV) menu_prev(&menu);
     else if (key==KEY_HOLD || key==KEY_REPEAT) {
         if (menu.action==DISCARD) {
             atomic_store(&requested_hz,saved_hz);
@@ -262,7 +268,19 @@ static void handle_key(Key key) {
 
 static void button(void) {
     static Button b;
-    handle_key(button_update(&b,!gpio_get_level(BOOT_BUTTON),now_ms()));
+    int64_t now=now_ms();
+    handle_key(button_update(&b,!gpio_get_level(BOARD_BUTTON),now));
+#if CONFIG_BOARD_CARDPUTER_ADV
+    static KeyboardState kb;
+    static Button enter;
+    keyboard_poll(&kb,now);
+    if (kb.events & KB_PREV) handle_key(KEY_PREV);
+    if (kb.events & KB_NEXT) handle_key(KEY_TAP);
+    if (kb.events & KB_SETTINGS) handle_key(KEY_DOUBLE);
+    if (kb.events & KB_LIVE) handle_key(KEY_HOLD);
+    kb.events=0;
+    handle_key(button_update(&enter,kb.enter,now));
+#endif
 }
 
 /* USB stays useful in the field without a Python REPL. Commands are lines.
@@ -315,8 +333,11 @@ static void field_task(void *unused) {
     bool oled=display_init()==ESP_OK, screen_ok=oled;
     history_set_boot(boot_id);
     if (mounted) storage_restore();
-    gpio_config_t pin={.pin_bit_mask=1ULL<<BOOT_BUTTON,.mode=GPIO_MODE_INPUT,.pull_up_en=true};
+    gpio_config_t pin={.pin_bit_mask=1ULL<<BOARD_BUTTON,.mode=GPIO_MODE_INPUT,.pull_up_en=true};
     ESP_ERROR_CHECK(gpio_config(&pin));
+#if CONFIG_BOARD_CARDPUTER_ADV
+    if (!keyboard_init()) puts("SXERROR keyboard init");
+#endif
     int64_t last_save=-30000, last_draw=-1000, last_clock=now_ms();
     uint8_t trace[SAMPLES];
     while (true) {

@@ -90,6 +90,13 @@ void history_older(void) {
     dirty=restart_pages=true;
 }
 
+void history_newer(void) {
+    if (!browsing) return;
+    if (back==0) { history_live(); return; }
+    back--;
+    dirty=restart_pages=true;
+}
+
 void history_live(void) { browsing=false; back=0; dirty=restart_pages=true; }
 
 void history_clear(void) {

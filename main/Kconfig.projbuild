@@ -1,0 +1,24 @@
+menu "ADS-B receiver board"
+
+    choice BOARD_SELECT
+        prompt "Receiver board"
+        default BOARD_T3S3
+
+        config BOARD_T3S3
+            bool "LilyGO T3-S3 (ESP32-S3, SSD1306 OLED)"
+
+        config BOARD_CARDPUTER_ADV
+            bool "M5Stack Cardputer ADV + Cap LoRa-1262/868"
+    endchoice
+
+    config RADIO_TCXO_CODE
+        int "SX126x DIO3 TCXO voltage code"
+        range 0 7
+        default 1 if BOARD_T3S3
+        default 6 if BOARD_CARDPUTER_ADV
+        help
+          SX126x SetDio3AsTcxoCtrl code: 0=1.6V, 1=1.7V, 2=1.8V,
+          3=2.2V, 4=2.4V, 5=2.7V, 6=3.0V, 7=3.3V. The M5Stack Cap
+          LoRa-1262 vendor example uses 3.0V; Meshtastic uses 1.8V.
+
+endmenu

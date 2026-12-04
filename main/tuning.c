@@ -133,9 +133,17 @@ void menu_open(Menu *m, uint32_t hz, Action first) {
     *m=(Menu){.open=true,.hz=hz,.step=2,.action=first,.first=first};
 }
 
-void menu_next(Menu *m) {
-    m->action=m->action==CLEAR_HISTORY ? m->first : m->action+1;
+static Action action_step(const Menu *m, Action action, int direction) {
+    do {
+        if (direction>0) action=action==CLEAR_HISTORY ? m->first : action+1;
+        else action=action==m->first ? CLEAR_HISTORY : action-1;
+    } while (action==LAUNCHER_EXIT && !m->launcher);
+    return action;
 }
+
+void menu_next(Menu *m) { m->action=action_step(m,m->action,1); }
+
+void menu_prev(Menu *m) { m->action=action_step(m,m->action,-1); }
 
 void menu_adjust(Menu *m) {
     uint32_t step=steps[m->step];
@@ -145,6 +153,7 @@ void menu_adjust(Menu *m) {
     case STEP_SIZE: m->step=(m->step+1)%(sizeof(steps)/sizeof(*steps)); break;
     case DEFAULT_FREQ: m->hz=DEFAULT_HZ; break;
     case DISCARD:
+    case LAUNCHER_EXIT:
     case CLEAR_HISTORY:
     case SLEEP_NOW: break;  /* The field task handles these actions. */
     }
@@ -170,6 +179,10 @@ void menu_screen(const Menu *m, const ScopeView *v, const char *message, bool to
         break;
     case DEFAULT_FREQ: snprintf(s[6],17,"%sdefault",hold); break;
     case DISCARD: snprintf(s[6],17,"%sdiscard",hold); break;
+    case LAUNCHER_EXIT:
+        strcpy(s[6],"Exit launcher");
+        if (!touch_pad) { strcpy(s[7],"Hold: main menu"); return; }
+        break;
     case CLEAR_HISTORY:
         strcpy(s[6],"Clear history");
         if (!touch_pad) { strcpy(s[7],"Hold to erase"); return; }

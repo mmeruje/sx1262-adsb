@@ -1,0 +1,7 @@
+# M5Stack Cardputer ADV, 8 MB flash. The app slot matches the size
+# Pirata Launcher gives an installed app, so the same binary fits both.
+# Name, Type, SubType, Offset, Size
+nvs,     data, nvs,     0x9000,   0x5000
+phy_init,data, phy,     0xe000,   0x1000
+factory, app,  factory, 0x10000,  0x170000
+captures,data, spiffs,  0x180000, 0x100000
