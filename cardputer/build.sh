@@ -8,6 +8,6 @@ build="$root/build-cardputer"
 mkdir -p "$build"
 idf.py -C "$root" -B "$build" \
     -D SDKCONFIG="$build/sdkconfig" \
-    -D SDKCONFIG_DEFAULTS="$root/sdkconfig.defaults;$root/sdkconfig.cardputer-adv.defaults" \
+    -D SDKCONFIG_DEFAULTS="$root/sdkconfig.cardputer-adv.defaults" \
     build
 printf '\nApp binary for Pirata Launcher: %s\n' "$build/lilygo_adsb.bin"

@@ -2,6 +2,7 @@
  * of eight pixels, exactly the layout of the font. */
 #include "display_backend.h"
 #include "driver/i2c.h"
+#include "freertos/FreeRTOS.h"
 #include <stdbool.h>
 
 static const i2c_port_t bus = I2C_NUM_0;

@@ -1,5 +1,5 @@
 # M5Stack Cardputer ADV with a Cap LoRa-1262/868.
-# Apply after sdkconfig.defaults so this file wins where they differ.
+# Self-contained defaults for cardputer/build.sh.
 CONFIG_BOARD_CARDPUTER_ADV=y
 CONFIG_RADIO_TCXO_CODE=6
 
