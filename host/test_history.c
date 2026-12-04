@@ -49,6 +49,9 @@ int main(void) {
     CHECK(!strcmp(s[1],"48C12B") && !strcmp(s[3],"420 kt") && !strcmp(s[5],"Track 203 deg"));
     history_newer();
     history_screen(s,1,5000);
+    CHECK(!strncmp(s[0],"H2/",3));
+    history_newer();
+    history_screen(s,1,5000);
     CHECK(!strncmp(s[0],"H1/",3));
     history_newer();
     history_screen(s,1,5000);
