@@ -213,6 +213,7 @@ static bool save_string(const char *key, const char *value) {
     nvs_handle_t handle;
     if (nvs_open("adsb",NVS_READWRITE,&handle)!=ESP_OK) return false;
     esp_err_t err=value && value[0] ? nvs_set_str(handle,key,value) : nvs_erase_key(handle,key);
+    if (err==ESP_ERR_NVS_NOT_FOUND) err=ESP_OK;
     if (err==ESP_OK) err=nvs_commit(handle);
     nvs_close(handle);
     return err==ESP_OK;
@@ -305,6 +306,10 @@ const char *net_feed_wifi_state(void) {
 
 void net_feed_status(char *out, size_t capacity) {
     if (!out || !capacity) return;
+    if (!config_lock) {
+        snprintf(out,capacity,"off");
+        return;
+    }
     xSemaphoreTake(config_lock,portMAX_DELAY);
     snprintf(out,capacity,"wifi=%s ssid=%s host=%s port=%u frames=%u drops=%u",
              net_feed_wifi_state(),ssid,host[0]?host:"-",port,
