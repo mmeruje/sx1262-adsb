@@ -271,6 +271,25 @@ With a packet every 150 ms and short carrier bursts in the gaps, the original fi
 
 With packets 650 ms apart and no inserted interference, the original firmware decoded **8 of 16** and the new firmware **4 of 16**. After the new decoder had caught up, two repeats of the same sequence yielded **10 and 11 of 16**. The RTL-SDR decoded all 16 in each quiet run. For the 15 packets decoded under interference, the median rise in packet-body RSSI was **16.2 dB** above the noise floor, the same median measured across 22 packets from an outdoor drive. These counts describe the conducted test at that signal level. [Individual DF17 runs](docs/techo-1090-coax.csv)
 
+## Feed a computer
+
+The receiver can send decoded DF11 and DF17 frames to dump1090 or readsb as standard AVR lines (`*8D...;`). The USB path works on the Cardputer ADV and T3-S3 through `host/build/adsbfeed`. The Cardputer ADV can also join WiFi and connect directly to the computer's raw-input port.
+
+```sh
+dump1090-fa --net-only --net-ri-port 30001
+host/build/adsbfeed --port /dev/ttyACM0
+```
+
+On the Cardputer console, set WiFi once and start the feed with:
+
+```text
+wifi ssid MyNetwork
+wifi pass mypassword
+feed wifi 192.168.1.50 30001
+```
+
+Use `feed status`, `wifi status`, and `status` to check counters. `feed off` stops both transports and forgets the WiFi feed target. WiFi credentials stay in NVS. [Feed setup, commands and limitations](docs/computer-feed.md)
+
 ## License
 
 The original code in this project is released under the [MIT License](LICENSE). Third-party components used in the firmware carry their own [license notices](firmware/NOTICES.txt).
