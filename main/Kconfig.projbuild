@@ -21,4 +21,12 @@ menu "ADS-B receiver board"
           3=2.2V, 4=2.4V, 5=2.7V, 6=3.0V, 7=3.3V. The M5Stack Cap
           LoRa-1262 vendor example uses 3.0V; Meshtastic uses 1.8V.
 
+    config FEED_WIFI
+        bool "WiFi TCP AVR feed"
+        default y if BOARD_CARDPUTER_ADV
+        help
+          Connect to a WiFi network and stream decoded DF11/DF17 frames
+          to a dump1090/readsb raw-input TCP port. Adds the ESP-IDF WiFi
+          stack to the app; enable only when the app partition has room.
+
 endmenu

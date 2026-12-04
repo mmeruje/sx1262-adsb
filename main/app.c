@@ -12,6 +12,7 @@
 #include "tuning.h"
 #include "launcher.h"
 #include "feed.h"
+#include "net_feed.h"
 #if CONFIG_BOARD_CARDPUTER_ADV
 #include "keyboard.h"
 #endif
@@ -292,6 +293,15 @@ static void button(void) {
 
 /* USB stays useful in the field without a Python REPL. Commands are lines.
  * An imported card retains its old boot and time, so it appears as saved. */
+static const char *feed_mode(void) {
+    bool serial=feed_serial;
+    bool wifi=net_feed_active();
+    if (serial && wifi) return "serial+wifi";
+    if (serial) return "serial";
+    if (wifi) return "wifi";
+    return "off";
+}
+
 static void console(bool screen_ok) {
     static char line[1536];
     static size_t used;
@@ -315,7 +325,37 @@ static void console(bool screen_ok) {
             }
             else if (!strcmp(line,"feed off")) {
                 feed_serial=false;
+                net_feed_stop();
                 puts("SXFEED OFF");
+            }
+            else if (!strncmp(line,"feed wifi ",10)) {
+                char host[64];
+                unsigned tcp_port=30001;
+                int fields=sscanf(line+10,"%63s %u",host,&tcp_port);
+                if (fields<1 || !net_feed_start(host,tcp_port))
+                    puts("SXFEED ERROR wifi not configured");
+                else
+                    printf("SXFEED WIFI %s %u\n",host,tcp_port);
+            }
+            else if (!strcmp(line,"feed status")) {
+                char status[256];
+                net_feed_status(status,sizeof(status));
+                printf("SXFEED serial=%u %s\n",feed_serial,status);
+            }
+            else if (!strncmp(line,"wifi ssid ",10)) {
+                const char *value=line+10;
+                while (*value==' ') value++;
+                puts(net_feed_set_ssid(value)?"SXWIFI SSID SAVED":"SXWIFI ERROR SSID");
+            }
+            else if (!strncmp(line,"wifi pass ",10)) {
+                const char *value=line+10;
+                while (*value==' ') value++;
+                puts(net_feed_set_password(value)?"SXWIFI PASSWORD SAVED":"SXWIFI ERROR PASSWORD");
+            }
+            else if (!strcmp(line,"wifi status")) {
+                char status[256];
+                net_feed_status(status,sizeof(status));
+                printf("SXWIFI %s\n",status);
             }
             else if (!strncmp(line,"key ",4)) {
                 const char *key=line+4;
@@ -325,13 +365,14 @@ static void console(bool screen_ok) {
             }
             else if (!strcmp(line,"status"))
                 printf("SXSTATUS %08"PRIx32" ready=%u bursts=%u polls=%u queue_peak=%u queue_full=%u filtered=%u idle_polls=%u "
-                       "rearm_max_us=%u retries=%u deferred_drops=%u log=%u oled=%u dial=%u saved=%u menu=%u scope_cols=%u scope_samples=%u rssi_code=%d peak_code=%d scope_hits=%u wave_block=%u zoom=%u decoder_ram=%s feed=%s feed_frames=%u\n",boot_id,atomic_load(&ready),
+                       "rearm_max_us=%u retries=%u deferred_drops=%u log=%u oled=%u dial=%u saved=%u menu=%u scope_cols=%u scope_samples=%u rssi_code=%d peak_code=%d scope_hits=%u wave_block=%u zoom=%u decoder_ram=%s feed=%s feed_frames=%u net_frames=%u net_drops=%u wifi=%s\n",boot_id,atomic_load(&ready),
                        atomic_load(&bursts),atomic_load(&polls),atomic_load(&high_water),atomic_load(&full_queue),atomic_load(&filtered),atomic_load(&idle_polls),
                        atomic_load(&max_rearm_us),atomic_load(&restarts),atomic_load(&deferred),mounted,screen_ok,atomic_load(&applied_hz),
                        (unsigned)saved_hz,menu.open,menu.open?view.columns:0,menu.open?view.samples:0,
                        menu.open?view.level:-1,menu.open?view.strongest:-1,menu.open?view.triggers:0,
                        menu.open?(unsigned)view.block:0,menu.open && view.zoom,
-                       decoder_workspace_internal()?"internal":"psram",feed_serial?"serial":"off",feed_frames);
+                       decoder_workspace_internal()?"internal":"psram",feed_mode(),feed_frames,
+                       net_feed_frames(),net_feed_drops(),net_feed_wifi_state());
             else if (!strncmp(line,"import ",7) && mounted) {
                 bool ok=storage_import(line+7);
                 puts(ok?"SXIMPORT OK":"SXIMPORT ERROR");
@@ -354,6 +395,7 @@ static void field_task(void *unused) {
 #if CONFIG_BOARD_CARDPUTER_ADV
     if (!keyboard_init()) puts("SXERROR keyboard init");
 #endif
+    net_feed_init();
     int64_t last_save=-30000, last_draw=-1000, last_clock=now_ms();
     uint8_t trace[SAMPLES];
     while (true) {
@@ -369,11 +411,11 @@ static void field_task(void *unused) {
                 history_add(c);
                 redraw=true;
             }
-            char line[1280];
+            char line[1280], avr[40];
             observation(line,sizeof(line),&r,boot_id,now,test_count,atomic_load(&deferred));
+            bool have_avr=feed_format_avr(&r,avr,sizeof(avr))!=0;
             if (feed_serial) {
-                char avr[40];
-                if (feed_format_avr(&r,avr,sizeof(avr))) {
+                if (have_avr) {
                     fputs(avr,stdout);
                     feed_frames++;
                 }
@@ -385,6 +427,7 @@ static void field_task(void *unused) {
                     printf(" %u\n",r.evidence_count);
                 }
             }
+            if (have_avr) net_feed_send(avr);
             if (r.length || now-last_save>=30000) {
                 log_ok=mounted && storage_save(line,r.length!=0);
                 memcpy(trace,r.capture.raw,SAMPLES);
