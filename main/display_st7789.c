@@ -11,7 +11,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
-enum { LCD_WIDTH=240, LCD_HEIGHT=135, LOGICAL_HEIGHT=128, LOGICAL_TOP=3 };
+enum { LCD_WIDTH=240, LCD_HEIGHT=135, LOGICAL_HEIGHT=128, LOGICAL_TOP=3,
+       /* Native portrait offset is (52,40); swap_xy makes the driver apply
+        * the gap in swapped coordinates. */
+       LCD_GAP_X=40, LCD_GAP_Y=52 };
 
 static esp_lcd_panel_handle_t panel;
 static esp_lcd_panel_io_handle_t io;
@@ -60,7 +63,7 @@ esp_err_t display_backend_init(void) {
     esp_lcd_panel_invert_color(panel,true);
     esp_lcd_panel_swap_xy(panel,true);
     esp_lcd_panel_mirror(panel,true,false);
-    esp_lcd_panel_set_gap(panel,52,40);
+    esp_lcd_panel_set_gap(panel,LCD_GAP_X,LCD_GAP_Y);
     esp_lcd_panel_disp_on_off(panel,true);
 
     line=heap_caps_malloc(LCD_WIDTH*sizeof(uint16_t),MALLOC_CAP_INTERNAL|MALLOC_CAP_DMA);
