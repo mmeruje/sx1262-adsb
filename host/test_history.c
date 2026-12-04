@@ -47,6 +47,12 @@ int main(void) {
     history_older();
     history_screen(s,1,5000);
     CHECK(!strcmp(s[1],"48C12B") && !strcmp(s[3],"420 kt") && !strcmp(s[5],"Track 203 deg"));
+    history_newer();
+    history_screen(s,1,5000);
+    CHECK(!strncmp(s[0],"H1/",3));
+    history_newer();
+    history_screen(s,1,5000);
+    CHECK(!strncmp(s[0],"LIVE",4));
     history_live();
     history_screen(s,2,0);
     CHECK(!strcmp(s[1],"LAB123") && !strcmp(s[0],"LIVE       saved"));

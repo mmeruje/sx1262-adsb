@@ -148,5 +148,25 @@ int main(void) {
     CHECK(m.action==SLEEP_NOW);
     menu_next(&m);
     CHECK(m.action==TUNE_UP);
+
+    /* The Launcher exit action exists only while running under Launcher. */
+    menu_open(&m,DEFAULT_HZ,TUNE_UP);
+    m.action=DISCARD;
+    m.launcher=true;
+    menu_next(&m);
+    CHECK(m.action==LAUNCHER_EXIT);
+    menu_screen(&m,&v,NULL,false,s);
+    CHECK(!strcmp(s[6],"Exit launcher") && !strcmp(s[7],"Hold: main menu"));
+    menu_next(&m);
+    CHECK(m.action==CLEAR_HISTORY);
+    menu_prev(&m);
+    CHECK(m.action==LAUNCHER_EXIT);
+    m.launcher=false;
+    menu_prev(&m);
+    CHECK(m.action==DISCARD);
+    menu_next(&m);
+    CHECK(m.action==CLEAR_HISTORY);
+    menu_next(&m);
+    CHECK(m.action==TUNE_UP);
     return 0;
 }

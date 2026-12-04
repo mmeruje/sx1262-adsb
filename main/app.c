@@ -10,6 +10,7 @@
 #include "display.h"
 #include "storage.h"
 #include "tuning.h"
+#include "launcher.h"
 #if CONFIG_BOARD_CARDPUTER_ADV
 #include "keyboard.h"
 #endif
@@ -204,7 +205,7 @@ static void decode_task(void *unused) {
 }
 
 static const char *menu_message;
-static bool save_pending, mounted, have_trace;
+static bool save_pending, mounted, have_trace, launcher;
 static unsigned test_count;
 static int64_t cleared_through_ms=-1;
 
@@ -229,6 +230,7 @@ static void handle_key(Key key) {
         if (key==KEY_HOLD) history_live();
         if (key==KEY_DOUBLE) {
             menu_open(&menu,atomic_load(&requested_hz),TUNE_UP);
+            menu.launcher=launcher;
             portENTER_CRITICAL(&scope_lock);
             memset(&scope,0,sizeof(scope));
             portEXIT_CRITICAL(&scope_lock);
@@ -246,7 +248,9 @@ static void handle_key(Key key) {
     } else if (key==KEY_TAP) menu_next(&menu);
     else if (key==KEY_PREV) menu_prev(&menu);
     else if (key==KEY_HOLD || key==KEY_REPEAT) {
-        if (menu.action==DISCARD) {
+        if (menu.action==LAUNCHER_EXIT) {
+            if (!launcher_exit()) menu_message="Launcher not found";
+        } else if (menu.action==DISCARD) {
             atomic_store(&requested_hz,saved_hz);
             close_menu();
         } else if (menu.action==CLEAR_HISTORY) {
@@ -329,6 +333,7 @@ static void console(bool screen_ok) {
 static void field_task(void *unused) {
     fcntl(STDIN_FILENO,F_SETFL,O_NONBLOCK);
     mounted=storage_init()==ESP_OK;
+    launcher=launcher_available();
     bool log_ok=mounted;
     bool oled=display_init()==ESP_OK, screen_ok=oled;
     history_set_boot(boot_id);
@@ -393,7 +398,7 @@ static void field_task(void *unused) {
                 CardView card=history_screen(s,boot_id,now);
                 char *notice=s[card==POSITION_CARD ? 7 : 6];
                 if (!atomic_load(&ready)) strcpy(notice,atomic_load(&restarts)?"Radio retry":"Starting radio");
-                if (!log_ok) strcpy(notice,"Log unavailable");
+                if (!log_ok && !launcher) strcpy(notice,"Log unavailable");
                 screen_ok=display_draw(s,card,card==NO_CARD && have_trace && !s[6][0]?trace:NULL,NULL)==ESP_OK;
             }
             last_draw=now;
